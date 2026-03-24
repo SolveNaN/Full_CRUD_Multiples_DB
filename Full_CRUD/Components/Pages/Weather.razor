@@ -1,0 +1,252 @@
+﻿@page "/weather"
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContextMySql _contextMySql
+@inject ApplicationDbContextSqlServer _contextMySqlSqlServer
+@inject ApplicationDbContextOracle _contextMySqlOracle
+<PageTitle>Ejemplos</PageTitle>
+
+<style>
+
+    body {
+        background-color: #f4f6f9;
+    }
+
+    .container-formal {
+        max-width: 950px;
+        margin: 50px auto;
+        background: #ffffff;
+        padding: 35px;
+        border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+        border: 1px solid #e3e6ea;
+    }
+
+    .title-formal {
+        font-size: 28px;
+        font-weight: 600;
+        color: #0b3d91;
+        margin-bottom: 5px;
+    }
+
+    .subtitle-formal {
+        color: #6c757d;
+        margin-bottom: 30px;
+    }
+
+    .label-formal {
+        font-weight: 600;
+        color: #1f2d3d;
+        margin-top: 15px;
+        display: block;
+    }
+
+    .input-formal {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid #ced4da;
+        margin-top: 5px;
+        transition: border 0.2s, box-shadow 0.2s;
+        font-size: 14px;
+    }
+
+        .input-formal:focus {
+            border-color: #0b3d91;
+            box-shadow: 0 0 0 3px rgba(11, 61, 145, 0.15);
+            outline: none;
+        }
+
+    .btn-formal {
+        padding: 8px 18px;
+        border-radius: 6px;
+        border: none;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        margin-right: 10px;
+        transition: background 0.2s ease-in-out;
+    }
+
+    .btn-primary-formal {
+        background-color: #0b3d91;
+        color: white;
+    }
+
+        .btn-primary-formal:hover {
+            background-color: #082c6c;
+        }
+
+    .btn-edit-formal {
+        background-color: #1f4e79;
+        color: white;
+    }
+
+        .btn-edit-formal:hover {
+            background-color: #163a59;
+        }
+
+    .btn-delete-formal {
+        background-color: #6c757d;
+        color: white;
+    }
+
+        .btn-delete-formal:hover {
+            background-color: #545b62;
+        }
+
+    .btn-select-formal {
+        background-color: #e9ecef;
+        color: #0b3d91;
+        border: 1px solid #0b3d91;
+    }
+
+        .btn-select-formal:hover {
+            background-color: #0b3d91;
+            color: white;
+        }
+
+    .table-formal {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 30px;
+        font-size: 14px;
+    }
+
+        .table-formal thead {
+            background-color: #0b3d91;
+            color: white;
+        }
+
+        .table-formal th,
+        .table-formal td {
+            padding: 12px 15px;
+            border: 1px solid #dee2e6;
+            text-align: left;
+        }
+
+        .table-formal tbody tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+
+        .table-formal tbody tr:hover {
+            background-color: #eef2f7;
+        }
+
+    .loading {
+        color: #0b3d91;
+        font-weight: 500;
+    }
+
+    hr {
+        margin: 30px 0;
+        border: none;
+        border-top: 1px solid #dee2e6;
+    }
+
+</style>
+
+<div class="container-formal">
+
+    <h1 class="title-formal">Ejemplos</h1>
+    <p class="subtitle-formal">Administración de registros</p>
+
+    <label class="label-formal">Nombre</label>
+    <input class="input-formal" type="text" @bind-value="ejemplo.Nombre" />
+
+    <label class="label-formal">Valor</label>
+    <input class="input-formal" type="number" @bind-value="ejemplo.Valor" />
+
+    <div style="margin-top:20px;">
+        <button class="btn-formal btn-primary-formal" @onclick="Crear">Crear</button>
+
+        @if (ejemplo.Id > 0)
+        {
+            <button class="btn-formal btn-edit-formal" @onclick="Actualizar">Confirmar Editar</button>
+            <button class="btn-formal btn-delete-formal" @onclick="Eliminar">Eliminar</button>
+        }
+    </div>
+
+    <hr />
+
+    @if (ejemplos == null)
+    {
+        <p class="loading"><em>Cargando registros...</em></p>
+    }
+    else
+    {
+        <table class="table-formal">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Valor</th>
+                    <th style="width:140px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ejemplo in ejemplos)
+                {
+                    <tr>
+                        <td>@ejemplo.Nombre</td>
+                        <td>@ejemplo.Valor</td>
+                        <td>
+                            <button class="btn-formal btn-select-formal"
+                                    @onclick="() => Seleccionar(ejemplo)">
+                                Seleccionar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+</div>
+
+@code {
+    private Ejemplo[]? ejemplos;
+    Ejemplo ejemplo = new Ejemplo();
+    string contexto = "_contextMySql";
+    protected override async Task OnInitializedAsync()
+    {
+        await Listar();
+    }
+
+    async Task Crear()
+    {
+        _contextMySql.Ejemplos.Add(ejemplo);
+        await _contextMySql.SaveChangesAsync();
+        var nuevo = new Ejemplo();
+        ejemplo = nuevo;
+        await Listar();
+    }
+
+    async Task Listar()
+    {
+        ejemplos = await _contextMySql.Ejemplos.ToArrayAsync();
+    }
+
+    async Task Actualizar()
+    {
+        var DbObjeto = await _contextMySql.Ejemplos.FindAsync(ejemplo.Id);
+        await _contextMySql.SaveChangesAsync();
+        var nuevo = new Ejemplo();
+        ejemplo = nuevo;
+        await Listar();
+    }
+
+    async Task Eliminar()
+    {
+        _contextMySql.Ejemplos.Remove(ejemplo);
+        await _contextMySql.SaveChangesAsync();
+        var nuevo = new Ejemplo();
+        ejemplo = nuevo;
+        await Listar();
+    }
+
+    void Seleccionar(Ejemplo ejem)
+    {
+        ejemplo = ejem;
+    }
+}
+
+

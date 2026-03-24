@@ -1,0 +1,281 @@
+﻿@page "/counter"
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContextMySql _contextMySql
+@inject ApplicationDbContextSqlServer _contextMySqlSqlServer
+@inject ApplicationDbContextOracle _contextMySqlOracle
+
+<PageTitle>Ejemplos</PageTitle>
+
+<style>
+    body {
+        background-color: #f4f6f9;
+    }
+
+    .container-formal {
+        max-width: 950px;
+        margin: 50px auto;
+        background: #ffffff;
+        padding: 35px;
+        border-radius: 10px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+        border: 1px solid #e3e6ea;
+    }
+
+    .title-formal {
+        font-size: 28px;
+        font-weight: 600;
+        color: #0b3d91;
+        margin-bottom: 5px;
+    }
+
+    .subtitle-formal {
+        color: #6c757d;
+        margin-bottom: 30px;
+    }
+
+    .label-formal {
+        font-weight: 600;
+        color: #1f2d3d;
+        margin-top: 15px;
+        display: block;
+    }
+
+    .input-formal {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 6px;
+        border: 1px solid #ced4da;
+        margin-top: 5px;
+    }
+
+    .btn-formal {
+        padding: 8px 18px;
+        border-radius: 6px;
+        border: none;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        margin-right: 10px;
+    }
+
+    .btn-primary-formal {
+        background-color: #0b3d91;
+        color: white;
+    }
+
+    .btn-edit-formal {
+        background-color: #1f4e79;
+        color: white;
+    }
+
+    .btn-delete-formal {
+        background-color: #6c757d;
+        color: white;
+    }
+
+    .btn-select-formal {
+        background-color: #e9ecef;
+        color: #0b3d91;
+        border: 1px solid #0b3d91;
+    }
+
+    .table-formal {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 30px;
+        font-size: 14px;
+    }
+
+        .table-formal thead {
+            background-color: #0b3d91;
+            color: white;
+        }
+
+        .table-formal th,
+        .table-formal td {
+            padding: 12px 15px;
+            border: 1px solid #dee2e6;
+        }
+</style>
+
+<div class="container-formal">
+    <h1 class="title-formal">Ejemplos</h1>
+    <p class="subtitle-formal">Administración de registros</p>
+
+    
+    <select class="form-select" @onchange="OnDbChange">
+        <option value="todo">Todos</option>
+        <option value="mysql">MySQL</option>
+        <option value="sqlserver">SQL Server</option>
+        <option value="oracle">Oracle</option>
+    </select>
+
+    <label class="label-formal">Nombre</label>
+    <input class="input-formal" type="text" @bind-value="ejemplo.Nombre" />
+
+    <label class="label-formal">Valor</label>
+    <input class="input-formal" type="number" @bind-value="ejemplo.Valor" />
+
+    <div style="margin-top:20px;">
+        <button class="btn-formal btn-primary-formal" @onclick="Crear">Crear</button>
+
+        @if (ejemplo.Id > 0)
+        {
+            <button class="btn-formal btn-edit-formal" @onclick="Actualizar">Confirmar Editar</button>
+            <button class="btn-formal btn-delete-formal" @onclick="Eliminar">Eliminar</button>
+        }
+    </div>
+
+    <hr />
+
+    @if (ejemplos == null)
+    {
+        <p><em>Cargando registros...</em></p>
+    }
+    else
+    {
+        <table class="table-formal">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Valor</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ejemplo in ejemplos)
+                {
+                    <tr>
+                        <td>@ejemplo.Nombre</td>
+                        <td>@ejemplo.Valor</td>
+                        <td>
+                            <button class="btn-formal btn-select-formal"
+                                    @onclick="() => Seleccionar(ejemplo)">
+                                Seleccionar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+   
+
+</div>
+
+@code {
+    private Ejemplo[]? ejemplos;
+    Ejemplo ejemplo = new Ejemplo();
+
+string dbSeleccionada = "todo";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Listar();
+    }
+
+    async Task OnDbChange(ChangeEventArgs e)
+    {
+        if (e.Value is not null)
+        {
+            dbSeleccionada = e.Value.ToString().ToLower();
+            await Listar(); // 🔥 clave: refresca automáticamente
+        }
+    }
+
+    IEnumerable<DbContext> ObtenerContextosSeleccionados()
+    {
+        return dbSeleccionada switch
+        {
+            "mysql" => new[] { _contextMySql },
+            "sqlserver" => new[] { _contextMySqlSqlServer },
+            "oracle" => new[] { _contextMySqlOracle },
+            _ => new DbContext[]
+            {
+            _contextMySql,
+            _contextMySqlSqlServer,
+            _contextMySqlOracle
+            }
+        };
+    }
+
+    async Task Crear()
+    {
+        var contextos = ObtenerContextosSeleccionados();
+
+        foreach (var ctx in contextos)
+        {
+            ctx.Set<Ejemplo>().Add(new Ejemplo
+            {
+                Nombre = ejemplo.Nombre,
+                Valor = ejemplo.Valor
+            });
+
+            await ctx.SaveChangesAsync();
+        }
+
+        ejemplo = new Ejemplo();
+        await Listar();
+    }
+
+    async Task Listar()
+    {
+        var contextos = ObtenerContextosSeleccionados();
+        var listaTotal = new List<Ejemplo>();
+
+        foreach (var ctx in contextos)
+        {
+            var datos = await ctx.Set<Ejemplo>().ToListAsync();
+            listaTotal.AddRange(datos);
+        }
+
+        ejemplos = listaTotal.ToArray();
+    }
+
+    async Task Actualizar()
+    {
+        var contextos = ObtenerContextosSeleccionados();
+
+        foreach (var ctx in contextos)
+        {
+            var dbObj = await ctx.Set<Ejemplo>().FindAsync(ejemplo.Id);
+
+            if (dbObj != null)
+            {
+                dbObj.Nombre = ejemplo.Nombre;
+                dbObj.Valor = ejemplo.Valor;
+
+                await ctx.SaveChangesAsync();
+            }
+        }
+
+        ejemplo = new Ejemplo();
+        await Listar();
+    }
+
+    async Task Eliminar()
+    {
+        var contextos = ObtenerContextosSeleccionados();
+
+        foreach (var ctx in contextos)
+        {
+            var dbObj = await ctx.Set<Ejemplo>().FindAsync(ejemplo.Id);
+
+            if (dbObj != null)
+            {
+                ctx.Remove(dbObj);
+                await ctx.SaveChangesAsync();
+            }
+        }
+
+        ejemplo = new Ejemplo();
+        await Listar();
+    }
+
+    void Seleccionar(Ejemplo ejem)
+    {
+        ejemplo = ejem;
+    }
+
+
+}
